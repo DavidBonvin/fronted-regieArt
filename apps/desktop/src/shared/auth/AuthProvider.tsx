@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { keycloak } from './keycloakClient';
+import { keycloak, updateTokenSingleFlight, triggerLoginRedirect } from './keycloakClient';
 
 export type AuthStatus =
   | 'initializing'
@@ -41,8 +41,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     keycloak.onAuthRefreshError = () => setStatus('sessionExpired');
     keycloak.onTokenExpired = () => {
       setStatus('refreshing');
-      keycloak
-        .updateToken(MIN_TOKEN_VALIDITY_SECONDS)
+      updateTokenSingleFlight(MIN_TOKEN_VALIDITY_SECONDS)
         .then(() => setStatus('authenticated'))
         .catch(() => setStatus('sessionExpired'));
     };
@@ -63,23 +62,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (status !== 'authenticated') return;
     const timer = setInterval(() => {
-      keycloak
-        .updateToken(MIN_TOKEN_VALIDITY_SECONDS)
-        .catch(() => setStatus('sessionExpired'));
+      updateTokenSingleFlight(MIN_TOKEN_VALIDITY_SECONDS).catch(() => setStatus('sessionExpired'));
     }, PROACTIVE_REFRESH_INTERVAL_MS);
     return () => clearInterval(timer);
   }, [status]);
 
   // A stale/revoked Keycloak session redirects back to login instead of leaving the UI stuck.
   useEffect(() => {
-    if (status === 'sessionExpired') keycloak.login({ redirectUri: window.location.origin });
+    if (status === 'sessionExpired') triggerLoginRedirect();
   }, [status]);
 
   const value: AuthContextValue = {
     status,
     initialized: status !== 'initializing',
     authenticated: status === 'authenticated' || status === 'refreshing',
-    login: () => { void keycloak.login({ redirectUri: window.location.origin }); },
+    login: () => { triggerLoginRedirect(); },
     logout: () => {
       setStatus('loggingOut');
       void keycloak.logout({ redirectUri: window.location.origin });

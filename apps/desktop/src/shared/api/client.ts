@@ -1,7 +1,7 @@
 import { initApiClient } from '@regieart/api';
 import type { FileReaderAdapter } from '@regieart/api';
 import { clearProfileMediaCache } from '../utils/profileMediaCache';
-import { keycloak } from '../auth/keycloakClient';
+import { keycloak, updateTokenSingleFlight, triggerLoginRedirect } from '../auth/keycloakClient';
 
 const TOKEN_MIN_VALIDITY_SECONDS = 30;
 
@@ -83,7 +83,8 @@ initApiClient({
     if (!keycloak.authenticated) return null;
     try {
       // forceRefresh backs the httpClient's single retry-on-401 (e.g. clock skew, revoked token).
-      await keycloak.updateToken(opts?.forceRefresh ? 300 : TOKEN_MIN_VALIDITY_SECONDS);
+      // Single-flight: parallel requests share one refresh instead of racing the same refresh token.
+      await updateTokenSingleFlight(opts?.forceRefresh ? 300 : TOKEN_MIN_VALIDITY_SECONDS);
       return keycloak.token ?? null;
     } catch {
       return null;
@@ -91,6 +92,6 @@ initApiClient({
   },
   onSessionExpired: () => {
     clearProfileMediaCache();
-    keycloak.login({ redirectUri: window.location.origin });
+    triggerLoginRedirect();
   },
 });
