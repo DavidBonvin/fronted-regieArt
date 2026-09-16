@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
 
 import { Layout } from '../shared/layout/Layout';
-import { OnboardingPage, LoginPage, RegisterPage } from '../features/auth';
+import { useAuth } from '../shared/auth/AuthProvider';
+import { AuthSplash } from '../shared/auth/AuthSplash';
+import { OnboardingPage, RegisterPage } from '../features/auth';
 import { DashboardPage, TimelinePage, VenueDetailPage } from '../features/daysheet';
 import { MusicianProfilePage, SkillsPage, TalentSearchPage } from '../features/profile';
 import { RepertoirePage, ScoreViewerPage, UploadScorePage } from '../features/songs';
@@ -18,27 +20,38 @@ const ApiPlayground = import.meta.env.DEV
   ? React.lazy(() => import('../features/dev/ApiPlayground'))
   : null;
 
+// No custom login form: an unauthenticated visit redirects straight to the
+// Keycloak-hosted (regieart theme) login screen.
 function ProtectedRoute() {
-  const raw = localStorage.getItem('regieart_tokens');
-  if (!raw) return <Navigate to="/login" replace />;
-  try {
-    const t = JSON.parse(raw) as { refreshExpiresAt?: number };
-    if ((t.refreshExpiresAt ?? 0) <= Date.now()) {
-      localStorage.removeItem('regieart_tokens');
-      return <Navigate to="/login" replace />;
-    }
-  } catch {
-    localStorage.removeItem('regieart_tokens');
-    return <Navigate to="/login" replace />;
-  }
+  const { authenticated, login } = useAuth();
+
+  useEffect(() => {
+    if (!authenticated) login();
+  }, [authenticated, login]);
+
+  if (!authenticated) return <AuthSplash />;
   return <Outlet />;
+}
+
+// Kept as a route so existing internal links (`/login`) keep working; it never
+// renders a form, it only triggers the Keycloak redirect.
+function LoginRedirect() {
+  const { authenticated, login } = useAuth();
+
+  useEffect(() => {
+    if (!authenticated) login();
+  }, [authenticated, login]);
+
+  if (authenticated) return <Navigate to="/" replace />;
+  return <AuthSplash />;
 }
 
 export const router = createBrowserRouter([
   { path: '/onboarding', element: <OnboardingPage /> },
-  { path: '/login', element: <LoginPage /> },
+  { path: '/login', element: <LoginRedirect /> },
   { path: '/register', element: <RegisterPage /> },
   { path: '/invitations/:token', element: <InvitationPublicPage /> },
+
   {
     element: <ProtectedRoute />,
     children: [

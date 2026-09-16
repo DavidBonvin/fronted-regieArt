@@ -17,8 +17,10 @@ export function DevToolsTab({ interceptor }: Props): React.ReactElement {
   useEffect(() => {
     const doRefresh = () => {
       try {
-        getConfig()
-          .tokenAdapter.getTokens()
+        const tokenAdapter = getConfig().tokenAdapter;
+        if (!tokenAdapter) return;
+        tokenAdapter
+          .getTokens()
           .then(setTokens)
           .catch(() => null);
       } catch {
@@ -51,16 +53,18 @@ export function DevToolsTab({ interceptor }: Props): React.ReactElement {
   }, []);
 
   const clearTokens = async () => {
-    await getConfig().tokenAdapter.clearTokens().catch(() => null);
+    await getConfig().tokenAdapter?.clearTokens().catch(() => null);
     setTokens(null);
     log('WARN', 'Tokens cleared from storage.');
     refreshStorage();
   };
 
   const forceExpiry = async () => {
-    const current = await getConfig().tokenAdapter.getTokens().catch(() => null);
+    const tokenAdapter = getConfig().tokenAdapter;
+    if (!tokenAdapter) { log('ERROR', 'No tokenAdapter configured (web OIDC session).'); return; }
+    const current = await tokenAdapter.getTokens().catch(() => null);
     if (!current) { log('ERROR', 'No tokens to expire.'); return; }
-    await getConfig().tokenAdapter.setTokens({ ...current, expiresAt: Date.now() - 1000 });
+    await tokenAdapter.setTokens({ ...current, expiresAt: Date.now() - 1000 });
     log('WARN', 'Token expiresAt forced to past. Next request will trigger a refresh.');
   };
 

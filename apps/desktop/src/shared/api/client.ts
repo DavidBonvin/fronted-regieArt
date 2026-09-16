@@ -1,20 +1,9 @@
 import { initApiClient } from '@regieart/api';
-import type { TokenStorageAdapter, StoredTokens, FileReaderAdapter } from '@regieart/api';
+import type { FileReaderAdapter } from '@regieart/api';
 import { clearProfileMediaCache } from '../utils/profileMediaCache';
+import { keycloak } from '../auth/keycloakClient';
 
-const tokenAdapter: TokenStorageAdapter = {
-  async getTokens(): Promise<StoredTokens | null> {
-    const raw = localStorage.getItem('regieart_tokens');
-    if (!raw) return null;
-    return JSON.parse(raw) as StoredTokens;
-  },
-  async setTokens(tokens: StoredTokens): Promise<void> {
-    localStorage.setItem('regieart_tokens', JSON.stringify(tokens));
-  },
-  async clearTokens(): Promise<void> {
-    localStorage.removeItem('regieart_tokens');
-  },
-};
+const TOKEN_MIN_VALIDITY_SECONDS = 30;
 
 const fileReaderAdapter: FileReaderAdapter = {
   async readAsBinary(fileOrUri: File | Blob | string): Promise<ArrayBuffer | Blob> {
@@ -62,9 +51,10 @@ const fileReaderAdapter: FileReaderAdapter = {
 
 const apiBaseUrl = (() => {
   if (!import.meta.env.DEV) {
-    // Production: VITE_PROD_API_URL in Vercel overrides; defaults to Railway.
+    // Production: VITE_API_URL (preferred) or legacy VITE_PROD_API_URL; defaults to Railway.
     // VITE_API_BASE_URL is intentionally ignored here — it's only for the local Docker proxy.
-    const prod = (import.meta.env.VITE_PROD_API_URL as string | undefined)
+    const prod = (import.meta.env.VITE_API_URL as string | undefined)
+      ?? (import.meta.env.VITE_PROD_API_URL as string | undefined)
       ?? 'https://regieart-backend-production.up.railway.app/api/v1';
     try {
       const u = new URL(prod);
@@ -86,10 +76,20 @@ initApiClient({
   keycloakUrl,
   realm,
   clientId,
-  tokenAdapter,
   fileReaderAdapter,
+  // OIDC Authorization Code + PKCE (S256): the access token never touches storage —
+  // it's read straight from the Keycloak instance and silently refreshed in-place.
+  getAccessToken: async () => {
+    if (!keycloak.authenticated) return null;
+    try {
+      await keycloak.updateToken(TOKEN_MIN_VALIDITY_SECONDS);
+      return keycloak.token ?? null;
+    } catch {
+      return null;
+    }
+  },
   onSessionExpired: () => {
     clearProfileMediaCache();
-    window.location.href = '/login';
+    keycloak.login();
   },
 });

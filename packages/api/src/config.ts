@@ -6,9 +6,17 @@ export interface ApiClientConfig {
   keycloakUrl: string;
   realm: string;
   clientId: string;
-  tokenAdapter: TokenStorageAdapter;
   fileReaderAdapter: FileReaderAdapter;
   onSessionExpired?: () => void;
+  /**
+   * Legacy password-grant token storage (mobile only). Not used when `getAccessToken` is provided.
+   */
+  tokenAdapter?: TokenStorageAdapter;
+  /**
+   * OIDC (Authorization Code + PKCE) strategy: returns a fresh access token, refreshing it
+   * in-place when needed, or null when there is no valid session. Used by the web app.
+   */
+  getAccessToken?: () => Promise<string | null>;
 }
 
 let _config: ApiClientConfig | null = null;

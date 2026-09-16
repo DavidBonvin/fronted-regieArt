@@ -3,6 +3,9 @@ import type { StoredTokens } from './tokenStorage';
 
 export async function loginWithPassword(email: string, password: string): Promise<StoredTokens> {
   const { apiBaseUrl, tokenAdapter } = getConfig();
+  if (!tokenAdapter) {
+    throw new Error('loginWithPassword requires a tokenAdapter (mobile-only legacy flow).');
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(new Error('Login timed out after 15 s')), 15_000);

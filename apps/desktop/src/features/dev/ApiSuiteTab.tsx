@@ -49,6 +49,15 @@ function detectEnv(): Env {
   }
 }
 
+// This dev harness exercises the legacy ROPC/mobile password-grant flow directly against
+// Keycloak; it requires the tokenAdapter, which the web app's OIDC/PKCE session no longer sets.
+function requireTokenAdapter(cfg: ReturnType<typeof getConfig>) {
+  if (!cfg.tokenAdapter) {
+    throw new Error('This dev tool needs a tokenAdapter-based session (mobile/ROPC), unavailable in the web OIDC flow.');
+  }
+  return cfg.tokenAdapter;
+}
+
 
 type StepStatus = 'idle' | 'running' | 'ok' | 'fail' | 'skip';
 
@@ -198,7 +207,7 @@ async function loginWithROPC(
   };
 
   const now = Date.now();
-  await cfg.tokenAdapter.setTokens({
+  await requireTokenAdapter(cfg).setTokens({
     accessToken:       data.access_token,
     refreshToken:      data.refresh_token,
     expiresAt:         now + data.expires_in * 1000,
@@ -239,8 +248,8 @@ export function ApiSuiteTab({ interceptor }: Props): React.ReactElement {
 
   const recheckAuth = useCallback(() => {
     try {
-      getConfig()
-        .tokenAdapter.getTokens()
+      requireTokenAdapter(getConfig())
+        .getTokens()
         .then(t => setIsAuthenticated(t !== null))
         .catch(() => setIsAuthenticated(false));
     } catch {
@@ -265,7 +274,7 @@ export function ApiSuiteTab({ interceptor }: Props): React.ReactElement {
   }, [loginUsername, loginPassword, recheckAuth]);
 
   const handleLogout = useCallback(async () => {
-    try { await getConfig().tokenAdapter.clearTokens(); } catch { /* ignore */ }
+    try { await requireTokenAdapter(getConfig()).clearTokens(); } catch { /* ignore */ }
     setIsAuthenticated(false);
     setSuiteState(INITIAL_SUITE_STATE);
     chainRef.current = {};
@@ -288,7 +297,7 @@ export function ApiSuiteTab({ interceptor }: Props): React.ReactElement {
     setLoginError('');
     setSuiteState(INITIAL_SUITE_STATE);
     chainRef.current = {};
-    try { await getConfig().tokenAdapter.clearTokens(); } catch { /* ignore */ }
+    try { await requireTokenAdapter(getConfig()).clearTokens(); } catch { /* ignore */ }
   }, []);
   const setStep = useCallback((id: string, patch: Partial<StepState>) => {
     setSuiteState(prev => ({ ...prev, [id]: { ...prev[id], ...patch } }));
@@ -353,13 +362,13 @@ export function ApiSuiteTab({ interceptor }: Props): React.ReactElement {
     let originalTokens: StoredTokens | null = null;
 
     try {
-      originalTokens = await cfg.tokenAdapter.getTokens();
+      originalTokens = await requireTokenAdapter(cfg).getTokens();
       if (!originalTokens) {
         setQueueTest({ status: 'fail', detail: 'No tokens found — user not authenticated.' });
         return;
       }
 
-      await cfg.tokenAdapter.setTokens({ ...originalTokens, expiresAt: Date.now() - 1000 });
+      await requireTokenAdapter(cfg).setTokens({ ...originalTokens, expiresAt: Date.now() - 1000 });
 
       const countBefore = interceptor.refreshCountRef.current;
       setQueueTest({ status: 'running', detail: 'Firing 4 parallel requests…' });
@@ -388,7 +397,7 @@ export function ApiSuiteTab({ interceptor }: Props): React.ReactElement {
       setQueueTest({ status: 'fail', detail: err instanceof Error ? err.message : String(err) });
     } finally {
       if (originalTokens) {
-        await getConfig().tokenAdapter.setTokens(originalTokens).catch(() => null);
+        await requireTokenAdapter(getConfig()).setTokens(originalTokens).catch(() => null);
       }
     }
   }, [isAuthenticated, interceptor.refreshCountRef]);

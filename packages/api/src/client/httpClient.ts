@@ -1,7 +1,7 @@
 import ky, { type KyInstance } from 'ky';
 import { getConfig } from '../config';
 import { refreshAccessToken, toStoredTokens } from '../auth/keycloak';
-import type { StoredTokens } from '../auth/tokenStorage';
+import type { StoredTokens, TokenStorageAdapter } from '../auth/tokenStorage';
 
 let isRefreshing = false;
 const failedQueue: Array<{ resolve: () => void; reject: (error: unknown) => void }> = [];
@@ -31,7 +31,7 @@ const ROTATION_POLL_INTERVAL = 250;
 // Keycloak invalidates a refresh token once it is used. Another tab racing this one
 // wins the rotation, so re-read storage before declaring the session dead.
 async function waitForRotatedTokens(
-  tokenAdapter: ReturnType<typeof getConfig>['tokenAdapter'],
+  tokenAdapter: TokenStorageAdapter,
   usedRefreshToken: string,
 ): Promise<StoredTokens | null> {
   for (let attempt = 0; attempt < ROTATION_POLL_ATTEMPTS; attempt += 1) {
@@ -62,7 +62,24 @@ export function getHttpClient(): KyInstance {
       beforeRequest: [
         async (request) => {
           const config = getConfig();
-          const tokens = await config.tokenAdapter.getTokens();
+
+          // OIDC strategy (web): token lives in memory inside the auth library, never in storage.
+          if (config.getAccessToken) {
+            const token = await config.getAccessToken();
+            if (!token) {
+              recordAuthDebug('no_valid_session');
+              config.onSessionExpired?.();
+              throw new Error('Session expired');
+            }
+            request.headers.set('Authorization', `Bearer ${token}`);
+            return;
+          }
+
+          // Legacy password-grant strategy (mobile compatibility).
+          const tokenAdapter = config.tokenAdapter;
+          if (!tokenAdapter) return;
+
+          const tokens = await tokenAdapter.getTokens();
 
           if (!tokens) return;
 
@@ -74,7 +91,7 @@ export function getHttpClient(): KyInstance {
                 reject:  (err) => { clearTimeout(timer); reject(err); },
               });
             });
-            const freshTokens = await config.tokenAdapter.getTokens();
+            const freshTokens = await tokenAdapter.getTokens();
             if (freshTokens) {
               request.headers.set('Authorization', `Bearer ${freshTokens.accessToken}`);
             }
@@ -88,7 +105,7 @@ export function getHttpClient(): KyInstance {
 
           // The refresh token is gone too: nothing left to renew with.
           if (tokens.refreshExpiresAt <= Date.now()) {
-            await config.tokenAdapter.clearTokens();
+            await tokenAdapter.clearTokens();
             recordAuthDebug('refresh_token_expired');
             config.onSessionExpired?.();
             throw new Error('Session expired');
@@ -99,18 +116,18 @@ export function getHttpClient(): KyInstance {
           try {
             const refreshed = await refreshAccessToken(tokens.refreshToken);
             const newTokens = toStoredTokens(refreshed);
-            await config.tokenAdapter.setTokens(newTokens);
+            await tokenAdapter.setTokens(newTokens);
             processQueue(null);
             request.headers.set('Authorization', `Bearer ${newTokens.accessToken}`);
           } catch (error) {
-            const rotated = await waitForRotatedTokens(config.tokenAdapter, tokens.refreshToken);
+            const rotated = await waitForRotatedTokens(tokenAdapter, tokens.refreshToken);
             if (rotated) {
               processQueue(null);
               request.headers.set('Authorization', `Bearer ${rotated.accessToken}`);
               return;
             }
             processQueue(error);
-            await config.tokenAdapter.clearTokens();
+            await tokenAdapter.clearTokens();
             recordAuthDebug('refresh_failed', { error: String(error) });
             config.onSessionExpired?.();
             throw error;
@@ -123,7 +140,7 @@ export function getHttpClient(): KyInstance {
         async (request, _options, response) => {
           if (response.status === 401) {
             const config = getConfig();
-            await config.tokenAdapter.clearTokens();
+            await config.tokenAdapter?.clearTokens();
             recordAuthDebug('401', { url: request.url, method: request.method });
             console.warn('[auth] 401 on', request.method, request.url, '— tokens cleared');
             config.onSessionExpired?.();

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { getPublicInvitation, acceptInvitation, rejectInvitation } from '@regieart/api';
 import type { InvitationPublic, MemberRole } from '@regieart/types';
+import { useAuth } from '../../../shared/auth/AuthProvider';
 import s from './InvitationPublicPage.module.scss';
 
 const ROLE_LABEL: Record<MemberRole, string> = {
@@ -18,17 +19,6 @@ const ROLE_ICON: Record<MemberRole, string> = {
   EXTERNAL_TECH: '🛠️',
 };
 
-function isLoggedIn(): boolean {
-  try {
-    const raw = localStorage.getItem('regieart_tokens');
-    if (!raw) return false;
-    const t = JSON.parse(raw) as { refreshExpiresAt?: number };
-    return (t.refreshExpiresAt ?? 0) > Date.now();
-  } catch {
-    return false;
-  }
-}
-
 export function InvitationPublicPage() {
   const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
@@ -41,7 +31,7 @@ export function InvitationPublicPage() {
   const [done, setDone] = useState<'accepted' | 'rejected' | null>(null);
   const [error, setError] = useState('');
 
-  const authenticated = isLoggedIn();
+  const { authenticated } = useAuth();
 
   useEffect(() => {
     if (!token) { setNotFound(true); setLoading(false); return; }

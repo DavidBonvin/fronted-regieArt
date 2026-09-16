@@ -1,7 +1,6 @@
 import React, { useId, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { registerUser, loginWithPassword, updateMe, clearImageCache } from '@regieart/api';
-import { clearProfileMediaCache } from '../../../shared/utils/profileMediaCache';
+import { registerUser } from '@regieart/api';
+import { useAuth } from '../../../shared/auth/AuthProvider';
 import s from './RegisterPage.module.scss';
 
 const HERO_FEATURES = [
@@ -11,7 +10,7 @@ const HERO_FEATURES = [
 ];
 
 export function RegisterPage() {
-  const navigate = useNavigate();
+  const { login } = useAuth();
 
   const firstNameId = useId();
   const lastNameId = useId();
@@ -38,14 +37,7 @@ export function RegisterPage() {
     setError('');
     try {
       await registerUser({ email, password, firstName, lastName });
-      await loginWithPassword(email, password);
-      // A different account may have left cached images behind.
-      clearProfileMediaCache();
-      clearImageCache();
-      if (displayName) {
-        await updateMe({ displayName, firstName, lastName });
-      }
-      navigate('/');
+      login();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setError(msg);
@@ -206,7 +198,7 @@ export function RegisterPage() {
 
           <p className={s.loginLink}>
             Vous avez déjà un compte ?{' '}
-            <button type="button" className={s.loginAnchor} onClick={() => navigate('/login')}>
+            <button type="button" className={s.loginAnchor} onClick={() => login()}>
               Se connecter
             </button>
           </p>

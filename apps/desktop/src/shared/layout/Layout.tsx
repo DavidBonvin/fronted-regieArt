@@ -9,6 +9,7 @@ import { InviteModal } from '../../features/organizations/pages/MembersPage';
 import type { EmailInvitation } from '@regieart/types';
 import { setActiveOrganization } from '../utils/activeOrganization';
 import { clearProfileMediaCache } from '../utils/profileMediaCache';
+import { useAuth } from '../auth/AuthProvider';
 import { notificationTarget } from '../utils/notificationTarget';
 import { getInvitationToken, getInvitationSourceId } from '../utils/notificationTarget';
 import { playNotificationChime, isNotificationMuted, setNotificationMuted } from '../utils/notificationSound';
@@ -62,6 +63,7 @@ const NAV_MAIN = [
 export function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { logout } = useAuth();
   const [user, setUser] = useState<User | null>(null);
   const [org, setOrg] = useState<Organization | null>(null);
   const [allOrgs, setAllOrgs] = useState<Organization[]>([]);
@@ -206,10 +208,9 @@ export function Layout() {
 
   function handleSignOut() {
     setShowSignOutConfirm(false);
-    localStorage.removeItem('regieart_tokens');
     clearProfileMediaCache();
     clearImageCache();
-    navigate('/login', { replace: true });
+    logout();
   }
 
   async function handleMarkAll() {
