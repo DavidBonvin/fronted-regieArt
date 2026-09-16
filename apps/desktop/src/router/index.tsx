@@ -23,12 +23,20 @@ const ApiPlayground = import.meta.env.DEV
 // No custom login form: an unauthenticated visit redirects straight to the
 // Keycloak-hosted (regieart theme) login screen.
 function ProtectedRoute() {
-  const { authenticated, login } = useAuth();
+  const { status, authenticated, login } = useAuth();
 
   useEffect(() => {
-    if (!authenticated) login();
-  }, [authenticated, login]);
+    if (status === 'unauthenticated') login();
+  }, [status, login]);
 
+  if (status === 'authenticationError') {
+    return (
+      <div role="alert" style={{ padding: 48, textAlign: 'center' }}>
+        Impossible de contacter le service d’authentification. Réessayez plus tard.
+      </div>
+    );
+  }
+  // 'refreshing' keeps the current page mounted — the user is never kicked out mid-renewal.
   if (!authenticated) return <AuthSplash />;
   return <Outlet />;
 }
@@ -36,11 +44,11 @@ function ProtectedRoute() {
 // Kept as a route so existing internal links (`/login`) keep working; it never
 // renders a form, it only triggers the Keycloak redirect.
 function LoginRedirect() {
-  const { authenticated, login } = useAuth();
+  const { status, authenticated, login } = useAuth();
 
   useEffect(() => {
-    if (!authenticated) login();
-  }, [authenticated, login]);
+    if (status === 'unauthenticated') login();
+  }, [status, login]);
 
   if (authenticated) return <Navigate to="/" replace />;
   return <AuthSplash />;

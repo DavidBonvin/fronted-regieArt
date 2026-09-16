@@ -15,8 +15,9 @@ export interface ApiClientConfig {
   /**
    * OIDC (Authorization Code + PKCE) strategy: returns a fresh access token, refreshing it
    * in-place when needed, or null when there is no valid session. Used by the web app.
+   * `forceRefresh` is used for the single retry-on-401 in httpClient.
    */
-  getAccessToken?: () => Promise<string | null>;
+  getAccessToken?: (opts?: { forceRefresh?: boolean }) => Promise<string | null>;
 }
 
 let _config: ApiClientConfig | null = null;

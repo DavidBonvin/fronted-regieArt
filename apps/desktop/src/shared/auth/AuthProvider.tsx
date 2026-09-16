@@ -1,7 +1,17 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { keycloak } from './keycloakClient';
 
+export type AuthStatus =
+  | 'initializing'
+  | 'authenticated'
+  | 'unauthenticated'
+  | 'refreshing'
+  | 'loggingOut'
+  | 'sessionExpired'
+  | 'authenticationError';
+
 interface AuthContextValue {
+  status: AuthStatus;
   /** Keycloak init() has resolved (check-sso completed) — safe to render routes. */
   initialized: boolean;
   authenticated: boolean;
@@ -17,8 +27,7 @@ const MIN_TOKEN_VALIDITY_SECONDS = 30;
 const PROACTIVE_REFRESH_INTERVAL_MS = 20_000;
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [initialized, setInitialized] = useState(false);
-  const [authenticated, setAuthenticated] = useState(false);
+  const [status, setStatus] = useState<AuthStatus>('initializing');
   const initStarted = useRef(false);
 
   useEffect(() => {
@@ -26,41 +35,55 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (initStarted.current) return;
     initStarted.current = true;
 
-    keycloak.onAuthSuccess = () => setAuthenticated(true);
-    keycloak.onAuthError = () => setAuthenticated(false);
-    keycloak.onAuthLogout = () => setAuthenticated(false);
-    keycloak.onAuthRefreshError = () => setAuthenticated(false);
+    keycloak.onAuthSuccess = () => setStatus('authenticated');
+    keycloak.onAuthError = () => setStatus('authenticationError');
+    keycloak.onAuthLogout = () => setStatus('unauthenticated');
+    keycloak.onAuthRefreshError = () => setStatus('sessionExpired');
     keycloak.onTokenExpired = () => {
-      keycloak.updateToken(MIN_TOKEN_VALIDITY_SECONDS).catch(() => setAuthenticated(false));
+      setStatus('refreshing');
+      keycloak
+        .updateToken(MIN_TOKEN_VALIDITY_SECONDS)
+        .then(() => setStatus('authenticated'))
+        .catch(() => setStatus('sessionExpired'));
     };
 
     keycloak
       .init({
         onLoad: 'check-sso',
         pkceMethod: 'S256',
+        checkLoginIframe: false,
         silentCheckSsoRedirectUri: `${window.location.origin}/silent-check-sso.html`,
-        silentCheckSsoFallback: false,
       })
-      .then((authed) => setAuthenticated(authed))
-      .catch(() => setAuthenticated(false))
-      .finally(() => setInitialized(true));
+      .then((authed) => setStatus(authed ? 'authenticated' : 'unauthenticated'))
+      .catch(() => setStatus('authenticationError'));
   }, []);
 
   // Belt-and-braces proactive renewal in addition to onTokenExpired, so a token never
   // goes stale between requests even if the tab was backgrounded.
   useEffect(() => {
-    if (!authenticated) return;
+    if (status !== 'authenticated') return;
     const timer = setInterval(() => {
-      keycloak.updateToken(MIN_TOKEN_VALIDITY_SECONDS).catch(() => setAuthenticated(false));
+      keycloak
+        .updateToken(MIN_TOKEN_VALIDITY_SECONDS)
+        .catch(() => setStatus('sessionExpired'));
     }, PROACTIVE_REFRESH_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [authenticated]);
+  }, [status]);
+
+  // A stale/revoked Keycloak session redirects back to login instead of leaving the UI stuck.
+  useEffect(() => {
+    if (status === 'sessionExpired') keycloak.login({ redirectUri: window.location.origin });
+  }, [status]);
 
   const value: AuthContextValue = {
-    initialized,
-    authenticated,
-    login: () => { void keycloak.login(); },
-    logout: () => { void keycloak.logout({ redirectUri: `${window.location.origin}/` }); },
+    status,
+    initialized: status !== 'initializing',
+    authenticated: status === 'authenticated' || status === 'refreshing',
+    login: () => { void keycloak.login({ redirectUri: window.location.origin }); },
+    logout: () => {
+      setStatus('loggingOut');
+      void keycloak.logout({ redirectUri: window.location.origin });
+    },
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

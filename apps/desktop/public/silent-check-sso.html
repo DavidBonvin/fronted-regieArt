@@ -1,10 +1,8 @@
-<!DOCTYPE html>
+<!doctype html>
 <html>
-<body>
-<script>
-  // Keycloak's silent-check-sso: runs in a hidden iframe to detect an existing
-  // SSO session on reload without a full-page redirect. No app code executes here.
-  parent.postMessage(location.href, location.origin);
-</script>
-</body>
+  <body>
+    <script>
+      parent.postMessage(location.href, location.origin);
+    </script>
+  </body>
 </html>

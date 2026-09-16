@@ -25,6 +25,12 @@ function recordAuthDebug(cause: string, detail: Record<string, unknown> = {}): v
   } catch { /* storage unavailable */ }
 }
 
+// Never logs tokens, headers, or request/response bodies — only what's safe to correlate with backend logs.
+function logApiError(method: string, url: string, status: number, response: Response): void {
+  const requestId = response.headers.get('x-request-id') ?? undefined;
+  console.error('[api]', method, url, `HTTP ${status}`, requestId ? `request-id=${requestId}` : '');
+}
+
 const ROTATION_POLL_ATTEMPTS = 4;
 const ROTATION_POLL_INTERVAL = 250;
 
@@ -138,13 +144,40 @@ export function getHttpClient(): KyInstance {
       ],
       afterResponse: [
         async (request, _options, response) => {
-          if (response.status === 401) {
-            const config = getConfig();
-            await config.tokenAdapter?.clearTokens();
-            recordAuthDebug('401', { url: request.url, method: request.method });
-            console.warn('[auth] 401 on', request.method, request.url, '— tokens cleared');
-            config.onSessionExpired?.();
+          const config = getConfig();
+
+          if (response.status !== 401) {
+            // 403/404/400/422/500/503 etc: surfaced to the caller as-is. Never clears the
+            // session or redirects — only 401 (missing/invalid/expired token) does that.
+            if (response.status >= 500) logApiError(request.method, request.url, response.status, response);
+            return response;
           }
+
+          // OIDC strategy (web): one retry with a forcibly-renewed token, per spec.
+          if (config.getAccessToken) {
+            const retryToken = await config.getAccessToken({ forceRefresh: true }).catch(() => null);
+            if (!retryToken) {
+              recordAuthDebug('401_no_retry_token', { url: request.url, method: request.method });
+              config.onSessionExpired?.();
+              return response;
+            }
+
+            const retryRequest = request.clone();
+            retryRequest.headers.set('Authorization', `Bearer ${retryToken}`);
+            const retryResponse = await fetch(retryRequest);
+
+            if (retryResponse.status === 401) {
+              recordAuthDebug('401_after_retry', { url: request.url, method: request.method });
+              config.onSessionExpired?.();
+            }
+            return retryResponse;
+          }
+
+          // Legacy password-grant strategy (mobile compatibility).
+          await config.tokenAdapter?.clearTokens();
+          recordAuthDebug('401', { url: request.url, method: request.method });
+          console.warn('[auth] 401 on', request.method, request.url, '— tokens cleared');
+          config.onSessionExpired?.();
           return response;
         },
       ],

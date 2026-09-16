@@ -79,10 +79,11 @@ initApiClient({
   fileReaderAdapter,
   // OIDC Authorization Code + PKCE (S256): the access token never touches storage —
   // it's read straight from the Keycloak instance and silently refreshed in-place.
-  getAccessToken: async () => {
+  getAccessToken: async (opts) => {
     if (!keycloak.authenticated) return null;
     try {
-      await keycloak.updateToken(TOKEN_MIN_VALIDITY_SECONDS);
+      // forceRefresh backs the httpClient's single retry-on-401 (e.g. clock skew, revoked token).
+      await keycloak.updateToken(opts?.forceRefresh ? 300 : TOKEN_MIN_VALIDITY_SECONDS);
       return keycloak.token ?? null;
     } catch {
       return null;
@@ -90,6 +91,6 @@ initApiClient({
   },
   onSessionExpired: () => {
     clearProfileMediaCache();
-    keycloak.login();
+    keycloak.login({ redirectUri: window.location.origin });
   },
 });
