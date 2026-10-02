@@ -2,6 +2,7 @@ import { initApiClient } from '@regieart/api';
 import type { FileReaderAdapter } from '@regieart/api';
 import { clearProfileMediaCache } from '../utils/profileMediaCache';
 import { keycloak, updateTokenSingleFlight, triggerLoginRedirect } from '../auth/keycloakClient';
+import { keycloakConfig } from '../auth/keycloakConfig';
 
 const TOKEN_MIN_VALIDITY_SECONDS = 30;
 
@@ -66,16 +67,11 @@ const apiBaseUrl = (() => {
   return '/api-local/api/v1';
 })();
 
-const keycloakUrl = (import.meta.env.VITE_KEYCLOAK_URL as string | undefined)
-  ?? 'https://keycloak-production-b2ce.up.railway.app';
-const realm = (import.meta.env.VITE_KEYCLOAK_REALM as string | undefined) ?? 'regieart';
-const clientId = (import.meta.env.VITE_KEYCLOAK_CLIENT_ID as string | undefined) ?? 'regieart-web';
-
 initApiClient({
   apiBaseUrl,
-  keycloakUrl,
-  realm,
-  clientId,
+  keycloakUrl: keycloakConfig.url,
+  realm: keycloakConfig.realm,
+  clientId: keycloakConfig.clientId,
   fileReaderAdapter,
   // OIDC Authorization Code + PKCE (S256): the access token never touches storage —
   // it's read straight from the Keycloak instance and silently refreshed in-place.
