@@ -3,6 +3,11 @@ import react from '@vitejs/plugin-react';
 import svgr from 'vite-plugin-svgr';
 import { resolve } from 'path';
 
+// Drops the browser Origin before proxying to production, so its CORS allowlist does not reject the dev server.
+const dropOriginHeader = (req: { headers: Record<string, unknown> }) => {
+  delete req.headers.origin;
+};
+
 export default defineConfig(({ mode }) => {
   // process.env wins for proxy target: docker-compose always injects local dev URLs.
   // Fallback to loadEnv for bare `vite dev` outside Docker (reads .env.local).
@@ -15,6 +20,9 @@ export default defineConfig(({ mode }) => {
     }
     return 'http://localhost:3001';
   })();
+
+  // Local Keycloak lives on the same host as the local backend, on port 8090.
+  const localKeycloakTarget = `http://${new URL(localBackendTarget).hostname}:8090`;
 
   return {
     plugins: [
@@ -51,12 +59,27 @@ export default defineConfig(({ mode }) => {
         secure: false,
         rewrite: (path) => path.replace(/^\/api-local/, ''),
       },
-      // Proxies /api-prod/* → Railway backend, bypassing CORS in local dev
+      // Dev playground: production backend and Keycloak, reached through the same origin.
+      // The browser Origin is dropped so production CORS does not reject the dev server (it answers 500).
       '/api-prod': {
         target: 'https://regieart-backend-production.up.railway.app',
         changeOrigin: true,
         secure: true,
-        rewrite: (path) => path.replace(/^\/api-prod/, '/api/v1'),
+        rewrite: (path) => path.replace(/^\/api-prod/, ''),
+        bypass: dropOriginHeader,
+      },
+      '/kc-prod': {
+        target: 'https://keycloak-production-b2ce.up.railway.app',
+        changeOrigin: true,
+        secure: true,
+        rewrite: (path) => path.replace(/^\/kc-prod/, ''),
+        bypass: dropOriginHeader,
+      },
+      '/kc-local': {
+        target: localKeycloakTarget,
+        changeOrigin: true,
+        secure: false,
+        rewrite: (path) => path.replace(/^\/kc-local/, ''),
       },
       // Proxies /r2-proxy/* → Cloudflare R2 bucket, bypassing CORS for browser PUT uploads.
       // The presigned URL path + query params are preserved; AWS signature remains valid.

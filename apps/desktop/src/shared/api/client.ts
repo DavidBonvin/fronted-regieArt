@@ -3,6 +3,7 @@ import type { FileReaderAdapter } from '@regieart/api';
 import { clearProfileMediaCache } from '../utils/profileMediaCache';
 import { keycloak, updateTokenSingleFlight, triggerLoginRedirect } from '../auth/keycloakClient';
 import { keycloakConfig } from '../auth/keycloakConfig';
+import { devTokenAdapter, getDevAccessToken } from '../auth/devTokenStore';
 
 const TOKEN_MIN_VALIDITY_SECONDS = 30;
 
@@ -75,7 +76,13 @@ initApiClient({
   fileReaderAdapter,
   // OIDC Authorization Code + PKCE (S256): the access token never touches storage —
   // it's read straight from the Keycloak instance and silently refreshed in-place.
+  // DEV only: the API playground's password-grant session takes precedence over the OIDC session.
+  tokenAdapter: import.meta.env.DEV ? devTokenAdapter : undefined,
   getAccessToken: async (opts) => {
+    if (import.meta.env.DEV) {
+      const devToken = await getDevAccessToken(opts);
+      if (devToken) return devToken;
+    }
     if (!keycloak.authenticated) return null;
     try {
       // forceRefresh backs the httpClient's single retry-on-401 (e.g. clock skew, revoked token).

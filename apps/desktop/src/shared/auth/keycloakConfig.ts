@@ -1,10 +1,11 @@
-const DEFAULT_KEYCLOAK_URL = 'https://keycloak-production-b2ce.up.railway.app';
+const PROD_KEYCLOAK_URL = 'https://keycloak-production-b2ce.up.railway.app';
 
 function normalizeKeycloakUrl(value: string): string {
   const normalized = value.trim().replace(/\/+$/, '');
   try {
     const parsed = new URL(normalized);
-    if (parsed.protocol !== 'https:' && parsed.hostname !== 'localhost') {
+    // Dev runs Keycloak over plain HTTP on the LAN IP, so the HTTPS rule only applies to builds.
+    if (!import.meta.env.DEV && parsed.protocol !== 'https:' && parsed.hostname !== 'localhost') {
       throw new Error('VITE_KEYCLOAK_URL must use HTTPS outside localhost.');
     }
   } catch (error) {
@@ -16,8 +17,15 @@ function normalizeKeycloakUrl(value: string): string {
   return normalized;
 }
 
+// In dev, a missing URL fails instead of silently using production Keycloak.
+const configuredKeycloakUrl =
+  import.meta.env.VITE_KEYCLOAK_URL || (import.meta.env.DEV ? '' : PROD_KEYCLOAK_URL);
+if (!configuredKeycloakUrl) {
+  throw new Error('Falta VITE_KEYCLOAK_URL. Defínela en apps/desktop/.env.local o en docker-compose.yml.');
+}
+
 export const keycloakConfig = {
-  url: normalizeKeycloakUrl(import.meta.env.VITE_KEYCLOAK_URL || DEFAULT_KEYCLOAK_URL),
+  url: normalizeKeycloakUrl(configuredKeycloakUrl),
   realm: import.meta.env.VITE_KEYCLOAK_REALM || 'regieart',
   clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID || 'regieart-web',
 };

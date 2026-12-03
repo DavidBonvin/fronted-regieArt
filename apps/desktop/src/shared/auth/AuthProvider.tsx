@@ -35,6 +35,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (initStarted.current) return;
     initStarted.current = true;
 
+    // The API playground authenticates with its own password-grant session, so it must not
+    // start the app's OIDC check against the local Keycloak.
+    if (import.meta.env.DEV && window.location.pathname.startsWith('/dev/playground')) {
+      setStatus('unauthenticated');
+      return;
+    }
+
     keycloak.onAuthSuccess = () => setStatus('authenticated');
     keycloak.onAuthError = () => setStatus('authenticationError');
     keycloak.onAuthLogout = () => setStatus('unauthenticated');
