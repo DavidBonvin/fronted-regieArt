@@ -28,7 +28,11 @@ MediasTest/
 docs/
 wireframes/
 
+# Vercel local project link
+.vercel/
+
 # AI agent configs
 .claude/
 .agents/
 skills-lock.json
+.env*
