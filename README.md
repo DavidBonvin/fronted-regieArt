@@ -57,21 +57,15 @@ cd fronted-regieArt
 cp .env.example .env
 ```
 
-Check `.env` and keep these values for local development:
+Set `HOST_IP` in `.env` to your computer's LAN IP. Docker Compose uses it to build the API and Keycloak URLs for the mobile app, so a real phone on the same Wi-Fi can reach them:
 
 ```text
-VITE_API_BASE_URL=http://localhost:3000/api/v1
-EXPO_PUBLIC_API_BASE_URL=http://localhost:3000/api/v1
-VITE_KEYCLOAK_URL=http://localhost:8090
-VITE_KEYCLOAK_REALM=regieart
-VITE_KEYCLOAK_CLIENT_ID=regieart-web
-EXPO_PUBLIC_KEYCLOAK_URL=http://localhost:8090
-EXPO_PUBLIC_KEYCLOAK_REALM=regieart
-EXPO_PUBLIC_KEYCLOAK_CLIENT_ID=regieart-mobile
 HOST_IP=192.168.1.100
 ```
 
-If you run the mobile app on a real phone, replace `HOST_IP` with your computer's LAN IP address. On Windows, get it with `ipconfig` and use the IPv4 address of your active Wi-Fi/Ethernet adapter.
+On Windows, get it with `ipconfig` and use the IPv4 address of your active Wi-Fi/Ethernet adapter. The backend must use the same `HOST_IP`, because the Keycloak issuer depends on it. Other URLs and client IDs are defined in `docker-compose.yml` and in each app's `.env.*` files. The root `.env` is only read by Docker Compose; Vite and Expo do not load it.
+
+In development, the apps fail fast if a required `VITE_*` or `EXPO_PUBLIC_*` value is missing. They do not fall back to production URLs. Release builds still fall back to the Railway endpoints.
 
 Create the shared Docker network:
 
