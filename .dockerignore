@@ -12,3 +12,7 @@ coverage
 .git
 .gitignore
 *.log
+# Keeps local secrets (e.g. .env.local with the Vercel OIDC token) out of the image.
+**/.env*
+# The builder stage needs this file for `vite build`.
+!apps/desktop/.env.production
