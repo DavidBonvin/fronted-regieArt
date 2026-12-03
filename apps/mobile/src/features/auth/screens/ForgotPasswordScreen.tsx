@@ -13,12 +13,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
+import { getConfig } from '@regieart/api';
 import { useTheme } from '../../../shared/theme';
 import type { RootStackParamList } from '../../../navigation';
 import type { ThemeColors } from '@regieart/ui';
 
-const KEYCLOAK_URL = 'https://keycloak-production-b2ce.up.railway.app';
-const REALM = 'regieart';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ForgotPassword'>;
 
@@ -38,9 +37,10 @@ export function ForgotPasswordScreen({ navigation }: Props) {
     setLoading(true);
     setError(null);
     try {
+      const { keycloakUrl, realm, clientId } = getConfig();
       const url =
-        `${KEYCLOAK_URL}/realms/${REALM}/login-actions/reset-credentials` +
-        `?client_id=regieart-mobile&redirect_uri=regieart://auth`;
+        `${keycloakUrl}/realms/${realm}/login-actions/reset-credentials` +
+        `?client_id=${clientId}&redirect_uri=regieart://auth`;
       await fetch(url, { method: 'GET' });
       setSent(true);
     } catch {

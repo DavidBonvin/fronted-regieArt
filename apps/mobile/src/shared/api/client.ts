@@ -68,12 +68,28 @@ const fileReaderAdapter: FileReaderAdapter = {
   },
 };
 
+// In dev, a missing variable throws instead of silently using the production backend.
+function requireInDev(name: string, value: string | undefined, releaseFallback: string): string {
+  if (value) return value;
+  if (__DEV__) {
+    throw new Error(`Falta ${name}. Defínela en apps/mobile/.env.development.local o en docker-compose.yml.`);
+  }
+  return releaseFallback;
+}
+
 initApiClient({
-  apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://regieart-backend-production.up.railway.app/api/v1',
-  keycloakUrl:
-    process.env.EXPO_PUBLIC_KEYCLOAK_URL ?? 'https://keycloak-production-b2ce.up.railway.app',
-  realm: process.env.EXPO_PUBLIC_KEYCLOAK_REALM ?? 'regieart',
-  clientId: process.env.EXPO_PUBLIC_KEYCLOAK_CLIENT_ID ?? 'regieart-mobile',
+  apiBaseUrl: requireInDev(
+    'EXPO_PUBLIC_API_BASE_URL',
+    process.env.EXPO_PUBLIC_API_BASE_URL,
+    'https://regieart-backend-production.up.railway.app/api/v1',
+  ),
+  keycloakUrl: requireInDev(
+    'EXPO_PUBLIC_KEYCLOAK_URL',
+    process.env.EXPO_PUBLIC_KEYCLOAK_URL,
+    'https://keycloak-production-b2ce.up.railway.app',
+  ),
+  realm: requireInDev('EXPO_PUBLIC_KEYCLOAK_REALM', process.env.EXPO_PUBLIC_KEYCLOAK_REALM, 'regieart'),
+  clientId: requireInDev('EXPO_PUBLIC_KEYCLOAK_CLIENT_ID', process.env.EXPO_PUBLIC_KEYCLOAK_CLIENT_ID, 'regieart-mobile'),
   tokenAdapter,
   fileReaderAdapter,
   onSessionExpired: () => {},
