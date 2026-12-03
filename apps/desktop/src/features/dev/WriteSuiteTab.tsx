@@ -1,5 +1,6 @@
 ﻿import React, { useCallback, useState } from 'react';
 import { getConfig, getHttpClient } from '@regieart/api';
+import { DEV_ROPC_CLIENT_ID } from '../../shared/auth/devTokenStore';
 
 
 const colors = {
@@ -34,7 +35,7 @@ async function loginWithROPC(username: string, password: string): Promise<string
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'password', client_id: cfg.clientId, username, password }),
+    body: new URLSearchParams({ grant_type: 'password', client_id: DEV_ROPC_CLIENT_ID, username, password }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({})) as Record<string, unknown>;
@@ -233,8 +234,8 @@ export function WriteSuiteTab(): React.ReactElement {
             userSkillId = skRes.data?.id as string | null;
             log(`  ✅ Skill añadida: "${firstSkillCatName}" — INTERMEDIATE  (${userSkillId})`);
           } catch (err: unknown) {
-            const e = err as { status?: number };
-            if (e.status === 409) {
+            const status = (err as { response?: { status?: number } }).response?.status;
+            if (status === 409) {
               log('  ⏸️ Skill ya existe (409) — se salta limpieza de skill');
             } else { throw err; }
           }
@@ -410,7 +411,11 @@ export function WriteSuiteTab(): React.ReactElement {
       log('⏳ GET /events/:id/weather…');
       await soft('weather', async () => {
         const wRes = await client.get(`events/${eventId}/weather`).json<R>();
-        const w = wRes.data as Record<string, unknown>;
+        const w = wRes.data as Record<string, unknown> | null;
+        if (!w) {
+          log('  ⏸️ Weather: sin datos (sin WEATHER_API_KEY o venue sin coords)');
+          return;
+        }
         log(`  ✅ Weather: ${w.conditionText ?? 'N/A'}  max:${w.maxTempC}°C`);
       });
 

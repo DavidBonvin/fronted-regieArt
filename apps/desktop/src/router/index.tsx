@@ -59,6 +59,11 @@ export const router = createBrowserRouter([
   { path: '/login', element: <LoginRedirect /> },
   { path: '/register', element: <RegisterPage /> },
   { path: '/invitations/:token', element: <InvitationPublicPage /> },
+  // Dev-only and outside ProtectedRoute: it uses its own ROPC session, and the app's
+  // Keycloak redirect would otherwise return to "/" and drop this path.
+  ...(import.meta.env.DEV && ApiPlayground
+    ? [{ path: '/dev/playground', element: <React.Suspense fallback={null}><ApiPlayground /></React.Suspense> }]
+    : []),
 
   {
     element: <ProtectedRoute />,
@@ -93,9 +98,6 @@ export const router = createBrowserRouter([
           { path: '/organization/:orgId/invitations', element: <InvitationsPage /> },
           { path: '/events/:eventId', element: <EventDetailPage /> },
           ...(import.meta.env.DEV ? [{ path: '/icons', element: <IconsPage /> }] : []),
-          ...(import.meta.env.DEV && ApiPlayground
-            ? [{ path: '/dev/playground', element: <React.Suspense fallback={null}><ApiPlayground /></React.Suspense> }]
-            : []),
         ],
       },
     ],

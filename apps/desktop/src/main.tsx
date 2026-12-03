@@ -17,7 +17,7 @@ function AppGate() {
   const { initialized } = useAuth();
   // Keycloak's check-sso silent probe hasn't resolved yet — avoid a login/dashboard flash.
   if (!initialized) return <AuthSplash />;
-  return <RouterProvider router={router} />;
+  return <RouterProvider router={router} future={{ v7_startTransition: true }} />;
 }
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(

@@ -23,37 +23,31 @@ import {
   deleteAsset,
 } from '@regieart/api';
 import type { StoredTokens } from '@regieart/api';
+import { DEV_ROPC_CLIENT_ID } from '../../shared/auth/devTokenStore';
 import type { FetchInterceptorResult } from './useFetchInterceptor';
 
 
 type Env = 'local' | 'production';
 
+// Local and production both go through Vite proxies (see vite.config.ts), so the browser never
+// calls the backend or Keycloak cross-origin.
 const ENV_CONFIG: Record<Env, { apiBaseUrl: string; keycloakUrl: string; label: string }> = {
   local: {
-    apiBaseUrl:  'http://localhost:3005/api/v1',
-    keycloakUrl: 'http://localhost:8090',
+    apiBaseUrl:  '/api-local/api/v1',
+    keycloakUrl: '/kc-local',
     label: '🏠 Local',
   },
   production: {
-    apiBaseUrl:  '/api-prod',
-    keycloakUrl: 'https://keycloak-production-b2ce.up.railway.app',
-    label: '🚀 Producción',
+    apiBaseUrl:  '/api-prod/api/v1',
+    keycloakUrl: '/kc-prod',
+    label: '☁️ Producción',
   },
 };
 
-function detectEnv(): Env {
-  try {
-    return getConfig().apiBaseUrl.includes('railway') ? 'production' : 'local';
-  } catch {
-    return 'local';
-  }
-}
-
-// This dev harness exercises the legacy ROPC/mobile password-grant flow directly against
-// Keycloak; it requires the tokenAdapter, which the web app's OIDC/PKCE session no longer sets.
+// The password-grant session is stored by the DEV-only devTokenAdapter (shared/auth/devTokenStore.ts).
 function requireTokenAdapter(cfg: ReturnType<typeof getConfig>) {
   if (!cfg.tokenAdapter) {
-    throw new Error('This dev tool needs a tokenAdapter-based session (mobile/ROPC), unavailable in the web OIDC flow.');
+    throw new Error('The API playground needs the DEV token adapter; run the desktop app with `vite` (DEV).');
   }
   return cfg.tokenAdapter;
 }
@@ -188,7 +182,7 @@ async function loginWithROPC(
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       grant_type: 'password',
-      client_id: cfg.clientId,
+      client_id: DEV_ROPC_CLIENT_ID,
       username,
       password,
     }),
@@ -217,11 +211,11 @@ async function loginWithROPC(
 
 
 export function ApiSuiteTab({ interceptor }: Props): React.ReactElement {
-  const [currentEnv, setCurrentEnv] = useState<Env>(detectEnv);
+  const [currentEnv, setCurrentEnv] = useState<Env>('local');
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   const [configError, setConfigError] = useState(false);
-  const [loginUsername, setLoginUsername] = useState('teststorage@gmail.com');
-  const [loginPassword, setLoginPassword] = useState('teststorage@gmail.com');
+  const [loginUsername, setLoginUsername] = useState('bonvincode@gmail.com');
+  const [loginPassword, setLoginPassword] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [suiteState, setSuiteState] = useState<SuiteState>(INITIAL_SUITE_STATE);
@@ -255,6 +249,20 @@ export function ApiSuiteTab({ interceptor }: Props): React.ReactElement {
     } catch {
       setConfigError(true);
       setIsAuthenticated(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      const envCfg = ENV_CONFIG[currentEnv];
+      resetHttpClient();
+      initApiClient({
+        ...getConfig(),
+        apiBaseUrl:  envCfg.apiBaseUrl,
+        keycloakUrl: envCfg.keycloakUrl,
+      });
+    } catch {
+      /* ignore: configError is reported by recheckAuth */
     }
   }, []);
 
@@ -296,6 +304,8 @@ export function ApiSuiteTab({ interceptor }: Props): React.ReactElement {
     setIsAuthenticated(false);
     setLoginError('');
     setSuiteState(INITIAL_SUITE_STATE);
+    setMediaSongId('');
+    setMediaEventId('');
     chainRef.current = {};
     try { await requireTokenAdapter(getConfig()).clearTokens(); } catch { /* ignore */ }
   }, []);
@@ -817,7 +827,7 @@ export function ApiSuiteTab({ interceptor }: Props): React.ReactElement {
   const envBar = (
     <div style={s.envBar}>
       <span style={{ color: colors.muted, fontSize: 12, fontWeight: 600 }}>ENTORNO:</span>
-      {(['local', 'production'] as Env[]).map(env => (
+      {(Object.keys(ENV_CONFIG) as Env[]).map(env => (
         <button
           key={env}
           style={{
@@ -860,7 +870,7 @@ export function ApiSuiteTab({ interceptor }: Props): React.ReactElement {
             type="email"
             value={loginUsername}
             onChange={e => setLoginUsername(e.target.value)}
-            placeholder="teststorage@gmail.com"
+            placeholder="bonvincode@gmail.com"
           />
 
           <label style={s.label}>Contraseña</label>
@@ -1196,7 +1206,7 @@ const colors = {
 const s: Record<string, React.CSSProperties> = {
   container:    { display: 'flex', flexDirection: 'column', gap: 24 },
   envBar:       { display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px', background: '#0d1a2e', borderRadius: 8, border: `1px solid ${colors.border}`, flexWrap: 'wrap' },
-  envBtn:       { padding: '4px 14px', background: colors.surface2, border: `1px solid ${colors.border}`, borderRadius: 20, color: colors.muted, cursor: 'pointer', fontSize: 12, fontWeight: 500 },
+  envBtn:       { padding: '4px 14px', background: colors.surface2, borderWidth: 1, borderStyle: 'solid', borderColor: colors.border, borderRadius: 20, color: colors.muted, cursor: 'pointer', fontSize: 12, fontWeight: 500 },
   envBtnActive: { background: '#1d4ed8', borderColor: '#3b82f6', color: '#fff' },
   authBar:      { display: 'flex', alignItems: 'center', gap: 16, padding: '10px 16px', background: colors.surface, borderRadius: 8, border: `1px solid ${colors.border}` },
   section:      { background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 8, padding: 20 },
