@@ -160,7 +160,7 @@ export function OrganizationDetailScreen({ route, navigation }: Props) {
           accessibilityRole={isAdmin ? 'button' : undefined}
         >
           {bannerUrl
-            ? <Image source={{ uri: bannerUrl }} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
+            ? <Image source={{ uri: bannerUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
             : <View style={s.bannerPlaceholder} />
           }
           <View style={s.bannerGradientOverlay} />
@@ -171,7 +171,7 @@ export function OrganizationDetailScreen({ route, navigation }: Props) {
               accessibilityRole={isAdmin ? 'button' : undefined}
             >
               {logoUrl
-                ? <Image source={{ uri: logoUrl }} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
+                ? <Image source={{ uri: logoUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
                 : <Text style={s.logoInitials}>
                     {org.name.split(' ').slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('')}
                   </Text>
@@ -448,12 +448,12 @@ function makeStyles(theme: ThemeColors) {
 
     banner: { position: 'relative', height: 160, marginBottom: 0, overflow: 'hidden' },
     bannerPlaceholder: {
-      ...StyleSheet.absoluteFillObject,
+      ...StyleSheet.absoluteFill,
       backgroundColor: theme.actionBrand,
       opacity: 0.28,
     },
     bannerGradientOverlay: {
-      ...StyleSheet.absoluteFillObject,
+      ...StyleSheet.absoluteFill,
       backgroundColor: 'transparent',
     },
     bannerEditHint: {

@@ -227,7 +227,7 @@ export function InviteMemberBottomSheet({ orgId, onClose, onSuccess }: Props) {
 function makeStyles(theme: ThemeColors, bottomInset: number) {
   return StyleSheet.create({
     backdrop: {
-      ...StyleSheet.absoluteFillObject,
+      ...StyleSheet.absoluteFill,
       backgroundColor: 'rgba(0,0,0,0.5)',
     },
     sheet: {

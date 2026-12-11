@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
 import {
   clearLog,
   getKeycloakRefreshCount,
@@ -42,7 +43,7 @@ function statusColor(status: number | null): string {
 export function DevToolsScreen() {
   const [entries,        setEntries]        = useState<readonly RequestLogEntry[]>(getLogEntries());
   const [refreshCount,   setRefreshCount]   = useState(getKeycloakRefreshCount());
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
     return subscribeToLog(() => {

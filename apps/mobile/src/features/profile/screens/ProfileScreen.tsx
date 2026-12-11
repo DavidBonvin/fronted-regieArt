@@ -212,7 +212,7 @@ export function ProfileScreen() {
           {bannerUrl && (
             <Image
               source={{ uri: bannerUrl }}
-              style={StyleSheet.absoluteFillObject}
+              style={StyleSheet.absoluteFill}
               resizeMode="cover"
             />
           )}
@@ -851,8 +851,8 @@ function makeStyles(theme: ThemeColors) {
     topNavBtn: { padding: 6 },
     topNavBtnText: { fontSize: 20, color: theme.textSecondary },
     banner: { height: 190, overflow: 'hidden', position: 'relative' },
-    bannerGradient: { ...StyleSheet.absoluteFillObject, backgroundColor: theme.actionBrand, opacity: 0.25 },
-    bannerScrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.12)' },
+    bannerGradient: { ...StyleSheet.absoluteFill, backgroundColor: theme.actionBrand, opacity: 0.25 },
+    bannerScrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.12)' },
     bannerEditHint: {
       position: 'absolute', bottom: 8, right: 12,
       flexDirection: 'row', alignItems: 'center',

@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   ScrollView,
 } from 'react-native';
+import type { TextInputInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
@@ -32,9 +33,9 @@ export function RegisterScreen({ navigation }: Props) {
   const { t } = useTranslation();
   const s = makeStyles(theme);
 
-  const emailRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
-  const cityRef = useRef<TextInput>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const cityRef = useRef<TextInputInstance>(null);
 
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');

@@ -3,7 +3,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from 'src/shared/theme';
+import { useTheme } from '@/shared/theme';
 
 import { OrgHomeScreen } from '../features/organizations/screens/OrgHomeScreen';
 import { SongListScreen } from '../features/songs/screens/SongListScreen';

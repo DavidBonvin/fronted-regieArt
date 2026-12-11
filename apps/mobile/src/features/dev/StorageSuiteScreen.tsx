@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
@@ -170,7 +171,7 @@ export function StorageSuiteScreen() {
 
   const [globalLog, setGlobalLog] = useState('');
   const logLinesRef = useRef<string[]>([]);
-  const scrollRef   = useRef<ScrollView>(null);
+  const scrollRef   = useRef<ScrollViewInstance>(null);
 
   const appendGlobal = useCallback((msg: string) => {
     logLinesRef.current.push(msg);

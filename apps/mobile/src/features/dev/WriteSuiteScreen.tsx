@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
 import { getConfig, getHttpClient, resetHttpClient } from '@regieart/api';
 import { storeUserTokens } from '../../shared/api/client';
 
@@ -53,7 +54,7 @@ export function WriteSuiteScreen() {
   const [isRunning,     setIsRunning]     = useState(false);
   const [status,        setStatus]        = useState<Status>('idle');
   const [logText,       setLogText]       = useState('');
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   const appendLog = useCallback((lines: string[], msg: string) => {
     lines.push(msg);

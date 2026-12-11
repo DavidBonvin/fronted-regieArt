@@ -141,12 +141,12 @@ export function GlobalCreateModal({ onClose }: Props) {
   );
 
   return (
-    <View style={StyleSheet.absoluteFillObject} pointerEvents="box-none">
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Animated.View
         style={[styles.backdrop, { opacity: backdropOpacity }]}
         pointerEvents="auto"
       >
-        <Pressable style={StyleSheet.absoluteFillObject} onPress={handleClose} />
+        <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} />
       </Animated.View>
 
       <Animated.View
@@ -217,7 +217,7 @@ export function GlobalCreateModal({ onClose }: Props) {
 
 const styles = StyleSheet.create({
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(8, 10, 12, 0.72)',
   },
   sheet: {

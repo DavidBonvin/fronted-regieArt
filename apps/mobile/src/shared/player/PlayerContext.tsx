@@ -1,6 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Audio } from 'expo-av';
-import type { AVPlaybackStatus } from 'expo-av';
+import {
+  createAudioPlayer,
+  setAudioModeAsync,
+  type AudioPlayer,
+  type AudioStatus,
+} from 'expo-audio';
 import type { Song } from '@regieart/types';
 
 export interface PlayerState {
@@ -22,7 +26,7 @@ export interface PlayerContextValue extends PlayerState {
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
-  const soundRef = useRef<Audio.Sound | null>(null);
+  const playerRef = useRef<AudioPlayer | null>(null);
   const positionRef = useRef(0);
   const isPlayingRef = useRef(false);
   const [state, setState] = useState<PlayerState>({
@@ -34,35 +38,37 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   });
 
   useEffect(() => {
-    Audio.setAudioModeAsync({
-      staysActiveInBackground: true,
-      playsInSilentModeIOS: true,
-      shouldDuckAndroid: true,
+    setAudioModeAsync({
+      shouldPlayInBackground: true,
+      playsInSilentMode: true,
+      interruptionMode: 'duckOthers',
     }).catch(() => {});
     return () => {
-      soundRef.current?.unloadAsync().catch(() => {});
+      playerRef.current?.remove();
+      playerRef.current = null;
     };
   }, []);
 
-  const onPlaybackStatusUpdate = useCallback((status: AVPlaybackStatus) => {
+  // expo-audio reports times in seconds; the context exposes milliseconds.
+  const onPlaybackStatusUpdate = useCallback((status: AudioStatus) => {
     if (!status.isLoaded) return;
-    positionRef.current = status.positionMillis;
-    isPlayingRef.current = status.isPlaying;
+    const positionMs = Math.round(status.currentTime * 1000);
+    const durationMs = Math.round(status.duration * 1000);
+    positionRef.current = positionMs;
+    isPlayingRef.current = status.playing;
     setState((prev) => ({
       ...prev,
-      isPlaying: status.isPlaying,
-      positionMs: status.positionMillis,
-      durationMs: status.durationMillis ?? prev.durationMs,
+      isPlaying: status.playing,
+      positionMs,
+      durationMs: durationMs || prev.durationMs,
       isLoading: status.isBuffering,
     }));
   }, []);
 
   const playSong = useCallback(
     async (song: Song, url: string) => {
-      if (soundRef.current) {
-        await soundRef.current.unloadAsync().catch(() => {});
-        soundRef.current = null;
-      }
+      playerRef.current?.remove();
+      playerRef.current = null;
 
       setState((prev) => ({
         ...prev,
@@ -72,38 +78,37 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         positionMs: 0,
       }));
 
-      const { sound } = await Audio.Sound.createAsync(
-        { uri: url },
-        { shouldPlay: true, progressUpdateIntervalMillis: 500 },
-        onPlaybackStatusUpdate,
-      );
-      soundRef.current = sound;
+      const player = createAudioPlayer({ uri: url }, { updateInterval: 500 });
+      player.addListener('playbackStatusUpdate', onPlaybackStatusUpdate);
+      playerRef.current = player;
+      player.play();
     },
     [onPlaybackStatusUpdate],
   );
 
   const togglePlay = useCallback(async () => {
-    if (!soundRef.current) return;
+    const player = playerRef.current;
+    if (!player) return;
     if (isPlayingRef.current) {
-      await soundRef.current.pauseAsync().catch(() => {});
+      player.pause();
     } else {
-      await soundRef.current.playAsync().catch(() => {});
+      player.play();
     }
   }, []);
 
   const seekTo = useCallback(async (ms: number) => {
-    await soundRef.current?.setPositionAsync(ms).catch(() => {});
+    await playerRef.current?.seekTo(ms / 1000).catch(() => {});
   }, []);
 
   const seekRelative = useCallback(async (deltaSeconds: number) => {
     const newPos = Math.max(0, positionRef.current + deltaSeconds * 1000);
-    await soundRef.current?.setPositionAsync(newPos).catch(() => {});
+    await playerRef.current?.seekTo(newPos / 1000).catch(() => {});
   }, []);
 
   const stop = useCallback(async () => {
-    await soundRef.current?.stopAsync().catch(() => {});
-    await soundRef.current?.unloadAsync().catch(() => {});
-    soundRef.current = null;
+    playerRef.current?.pause();
+    playerRef.current?.remove();
+    playerRef.current = null;
     setState({
       currentSong: null,
       isPlaying: false,
